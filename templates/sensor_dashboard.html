@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+
+{% block title %}Анализ датчиков{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="mb-4"><i class="fas fa-chart-line"></i> Анализ показаний датчиков</h1>
+        </div>
+    </div>
+    
+    <!-- Панель управления -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Выбор параметров</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Выбор датасета -->
+                    <div class="mb-3">
+                        <label for="dataset-select" class="form-label">Датасет</label>
+                        <select class="form-select" id="dataset-select">
+                            <option value="train">Train</option>
+                            <option value="test">Test</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Выбор агрегата -->
+                    <div class="mb-3">
+                        <label for="unit-select" class="form-label">Агрегат</label>
+                        <select class="form-select" id="unit-select">
+                            <option value="">Выберите агрегат...</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Выбор датчиков (до 5) -->
+                    <div class="mb-3">
+                        <label class="form-label">Датчики (выберите до 5)</label>
+                        <div class="row">
+                            {% for i in range(1, 22) %}
+                            <div class="col-6">
+                                <div class="form-check">
+                                    <input class="form-check-input sensor-checkbox" type="checkbox" 
+                                           value="sensor_{{ i }}" id="sensor_{{ i }}">
+                                    <label class="form-check-label" for="sensor_{{ i }}">
+                                        Sensor {{ i }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- Добавьте выбор алгоритма в панель управления -->
+                    <div class="mb-3">
+                        <label for="algorithm-select" class="form-label">Алгоритм предсказания</label>
+                        <select class="form-select" id="algorithm-select">
+                            <option value="random_forest">Случайный лес</option>
+                            <option value="neural_network">Нейронная сеть</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Кнопка отображения -->
+                    <button type="button" class="btn btn-primary w-100" id="show-plots-btn" disabled>
+                        <i class="fas fa-chart-line"></i> Показать графики
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Графики -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">Графики показаний датчиков</h5>
+                </div>
+                <div class="card-body">
+                    <div id="plots-container">
+                        <div class="text-center text-muted">
+                            <i class="fas fa-chart-line fa-3x mb-3"></i>
+                            <p>Выберите датасет, агрегат и датчики для отображения графиков</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Plotly.js -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+<script>
+let currentDataset = 'train';
+let currentUnit = null;
+let selectedSensors = [];
+
+// Загрузка списка агрегатов
+async function loadUnits() {
+    try {
+        const response = await fetch(`/api/units_list?dataset=${currentDataset}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const select = document.getElementById('unit-select');
+            select.innerHTML = '<option value="">Выберите агрегат...</option>';
+            
+            data.units.forEach(unit => {
+                const option = document.createElement('option');
+                option.value = unit;
+                option.textContent = `Агрегат ${unit}`;
+                select.appendChild(option);
+            });
+        }
+    } catch (error) {
+        console.error('Ошибка загрузки агрегатов:', error);
+    }
+}
+
+// Обновление состояния кнопки
+function updateButtonState() {
+    const unitSelected = document.getElementById('unit-select').value !== '';
+    const sensorsSelected = document.querySelectorAll('.sensor-checkbox:checked').length > 0;
+    document.getElementById('show-plots-btn').disabled = !(unitSelected && sensorsSelected);
+}
+
+// Отображение графиков
+async function showPlots() {
+    currentUnit = document.getElementById('unit-select').value;
+    selectedSensors = Array.from(document.querySelectorAll('.sensor-checkbox:checked')).map(cb => cb.value).slice(0, 5);
+    const algorithm = document.getElementById('algorithm-select').value;
+    
+    if (!currentUnit || selectedSensors.length === 0) return;
+    
+    try {
+        const response = await fetch(`/api/sensor_data?dataset=${currentDataset}&unit=${currentUnit}&sensors=${selectedSensors.join(',')}&algorithm=${algorithm}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            renderPlots(data.data, data);  // Передайте весь data
+        } else {
+            showError(data.error);
+        }
+    } catch (error) {
+        showError('Ошибка загрузки данных: ' + error.message);
+    }
+}
+
+// Рендеринг графиков
+function renderPlots(sensorData, apiData) {  // Передайте apiData
+    const container = document.getElementById('plots-container');
+    container.innerHTML = '';
+    
+    sensorData.forEach(sensor => {
+        const plotDiv = document.createElement('div');
+        plotDiv.className = 'mb-4';
+        
+        const traces = [];
+        
+        // Реальные данные
+        if (sensor.real_x && sensor.real_x.length > 0) {
+            traces.push({
+                x: sensor.real_x,
+                y: sensor.real_y.map(y => Math.round(y * 100) / 100),  // Округление до 2 знаков
+                mode: 'markers',
+                type: 'scatter',
+                name: 'Реальные данные',
+                marker: { size: 6, color: 'blue' }
+            });
+        }
+        
+        // Предсказанные данные
+        if (sensor.pred_x && sensor.pred_x.length > 0) {
+            traces.push({
+                x: sensor.pred_x,
+                y: sensor.pred_y.map(y => Math.round(y * 100) / 100),  // Округление до 2 знаков
+                mode: 'lines',
+                type: 'scatter',
+                name: 'Предсказание до отказа',
+                line: { dash: 'dash', color: 'red' }
+            });
+        }
+        
+        const layout = {
+            title: `Показания ${sensor.sensor} (${currentDataset})`,
+            xaxis: { title: 'Время (циклы)' },
+            yaxis: { title: 'Значение датчика' },
+            height: 400
+        };
+        
+        // Добавьте вертикальную линию для момента отказа (только для test)
+        if (currentDataset === 'test' && apiData.predicted_rul && apiData.max_time) {
+            const failureTime = apiData.max_time + apiData.predicted_rul;
+            layout.shapes = [{
+                type: 'line',
+                x0: failureTime,
+                x1: failureTime,
+                y0: 0,
+                y1: 1,
+                xref: 'x',
+                yref: 'paper',
+                line: {
+                    color: 'red',
+                    width: 2,
+                    dash: 'solid'
+                }
+            }];
+            layout.annotations = [{
+                x: failureTime,
+                y: 0.5,
+                xref: 'x',
+                yref: 'paper',
+                text: 'Момент отказа',
+                showarrow: true,
+                arrowhead: 2,
+                ax: 0,
+                ay: -40
+            }];
+        }
+        
+        if (traces.length > 0) {
+            container.appendChild(plotDiv);
+            Plotly.newPlot(plotDiv, traces, layout);
+        } else {
+            container.innerHTML += `<p>Нет данных для ${sensor.sensor}</p>`;
+        }
+    });
+}
+
+// Отображение ошибки
+function showError(message) {
+    const container = document.getElementById('plots-container');
+    container.innerHTML = `
+        <div class="alert alert-danger" role="alert">
+            <h4 class="alert-heading">Ошибка!</h4>
+            <p>${message}</p>
+        </div>
+    `;
+}
+
+// Инициализация
+document.addEventListener('DOMContentLoaded', function() {
+    loadUnits();
+    
+    // Обработчики событий
+    document.getElementById('dataset-select').addEventListener('change', function() {
+        currentDataset = this.value;
+        loadUnits();  // Перезагрузка агрегатов при смене датасета
+        updateButtonState();
+    });
+    
+    document.getElementById('unit-select').addEventListener('change', updateButtonState);
+    document.querySelectorAll('.sensor-checkbox').forEach(cb => {
+        cb.addEventListener('change', function() {
+            // Ограничиваем выбор до 5 датчиков
+            const checked = document.querySelectorAll('.sensor-checkbox:checked');
+            if (checked.length > 5) {
+                this.checked = false;
+                alert('Можно выбрать не более 5 датчиков');
+            }
+            updateButtonState();
+        });
+    });
+    
+    document.getElementById('show-plots-btn').addEventListener('click', showPlots);
+});
+</script>
+
+{% endblock %}

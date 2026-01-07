@@ -1,0 +1,866 @@
+{% extends "base.html" %}
+
+{% block title %}Комбинированный график - Датчики и RUL{% endblock %}
+
+{% block extra_css %}
+<style>
+    #sensorSelect {
+        height: 150px;
+    }
+    
+    /* Стили для таблицы */
+    #rulTable {
+        font-size: 0.9rem;
+    }
+    
+    #rulTable th {
+        position: sticky;
+        top: 0;
+        background-color: #343a40;
+        color: white;
+        z-index: 10;
+    }
+    
+    #rulTable tbody tr:hover {
+        background-color: rgba(0, 123, 255, 0.1) !important;
+        cursor: pointer;
+    }
+    
+    .table-success {
+        background-color: rgba(40, 167, 69, 0.1);
+    }
+    
+    .table-warning {
+        background-color: rgba(255, 193, 7, 0.1);
+    }
+    
+    .table-danger {
+        background-color: rgba(220, 53, 69, 0.1);
+    }
+    
+    /* Прокрутка таблицы */
+    .table-responsive {
+        border-radius: 5px;
+        border: 1px solid #dee2e6;
+    }
+    
+    /* Стили для статусов */
+    .badge {
+        font-size: 0.75em;
+        padding: 0.3em 0.6em;
+    }
+    
+    /* Стили для индикаторов */
+    .spinner-border {
+        width: 1rem;
+        height: 1rem;
+    }
+    
+    /* Адаптивность */
+    @media (max-width: 768px) {
+        .card-body {
+            padding: 1rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title mb-0">
+                        <i class="fas fa-chart-bar me-2"></i>Комбинированный график - Датчики и RUL
+                    </h2>
+                    <p class="card-subtitle text-muted mb-0">Совместная визуализация показаний датчиков и остаточного ресурса</p>
+                </div>
+                
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="datasetSelect" class="form-label">Набор данных:</label>
+                                <select id="datasetSelect" class="form-select">
+                                    <option value="train">Обучающий (train)</option>
+                                    <option value="test">Тестовый (test)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="unitSelect" class="form-label">Агрегат:</label>
+                                <select id="unitSelect" class="form-select">
+                                    <option value="">Загрузка агрегатов...</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="modelSelect" class="form-label">Модель предсказания:</label>
+                                <select id="modelSelect" class="form-select">
+                                    <option value="simple">Простая модель</option>
+                                    <option value="medium" selected>Средняя модель</option>
+                                    <option value="complex">Сложная модель</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- График истинного RUL -->
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="card-title mb-0">
+                                        <i class="fas fa-chart-line me-2"></i>График истинного RUL по циклам
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div id="rulPlot" style="height: 400px;">
+                                        <div class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Загрузка...</span>
+                                            </div>
+                                            <p class="mt-3">Загрузка графика...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- График предсказанного RUL -->
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="card-title mb-0">
+                                        <i class="fas fa-chart-line me-2"></i>График предсказанного RUL по циклам
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div id="predictedPlot" style="height: 400px;">
+                                        <div class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Загрузка...</span>
+                                            </div>
+                                            <p class="mt-3">Загрузка графика...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- График сравнения RUL -->
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="card-title mb-0">
+                                        <i class="fas fa-chart-line me-2"></i>Сравнение истинного и предсказанного RUL по циклам
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div id="comparisonPlot" style="height: 400px;">
+                                        <div class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Загрузка...</span>
+                                            </div>
+                                            <p class="mt-3">Загрузка графика...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Таблица предсказаний RUL -->
+                    <div class="row mt-4">
+                        <div class="col-md-12">
+                            <div class="card">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h5 class="card-title mb-0">
+                                        <i class="fas fa-table me-2"></i>Таблица предсказаний RUL по циклам
+                                    </h5>
+                                    <div>
+                                        <button id="loadTableBtn" class="btn btn-success">
+                                            <i class="fas fa-sync-alt me-1"></i>Загрузить таблицу
+                                        </button>
+                                        <button id="exportTableBtn" class="btn btn-outline-primary ms-2">
+                                            <i class="fas fa-download me-1"></i>Экспорт CSV
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <!-- Фильтры для таблицы -->
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <div class="input-group">
+                                                <span class="input-group-text">
+                                                    <i class="fas fa-search"></i>
+                                                </span>
+                                                <input type="text" id="tableSearch" class="form-control" placeholder="Поиск по циклу...">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <div class="d-flex justify-content-end">
+                                                <div class="form-check form-switch me-3">
+                                                    <input class="form-check-input" type="checkbox" id="showErrors" checked>
+                                                    <label class="form-check-label" for="showErrors">Показывать ошибки</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Контейнер для таблицы -->
+                                    <div id="tableContainer" class="table-responsive" style="max-height: 500px; overflow-y: auto; display: none;">
+                                        <table id="rulTable" class="table table-striped table-hover table-bordered">
+                                            <thead class="table-dark sticky-top" style="top: 0;">
+                                                <tr>
+                                                    <th>Цикл</th>
+                                                    <th>Истинный RUL</th>
+                                                    <th>Предсказанный RUL</th>
+                                                    <th>Ошибка</th>
+                                                    <th>Статус</th>
+                                                    <th>Отклонение %</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="tableBody">
+                                                <!-- Данные будут загружены динамически -->
+                                            </tbody>
+                                            <tfoot>
+                                                <tr>
+                                                    <td colspan="6" class="text-center">
+                                                        <div id="tableStats" class="text-muted small mt-2"></div>
+                                                    </td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                    
+                                    <!-- Сообщение, когда таблица пуста -->
+                                    <div id="tablePlaceholder" class="text-center py-5">
+                                        <div class="mb-3">
+                                            <i class="fas fa-table fa-3x text-muted mb-3"></i>
+                                        </div>
+                                        <p>Нажмите "Загрузить таблицу" для отображения предсказаний RUL</p>
+                                        <p class="text-muted small">Таблица покажет предсказания модели для каждого цикла выбранного агрегата</p>
+                                    </div>
+                                    
+                                    <!-- Индикатор загрузки -->
+                                    <div id="tableLoading" class="text-center py-5" style="display: none;">
+                                        <div class="spinner-border text-primary" role="status">
+                                            <span class="visually-hidden">Загрузка...</span>
+                                        </div>
+                                        <p class="mt-3">Загрузка данных таблицы...</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.plot.ly/plotly-2.24.1.min.js" charset="utf-8"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Combined Dashboard loaded');
+    
+    // Элементы управления
+    const datasetSelect = document.getElementById('datasetSelect');
+    const unitSelect = document.getElementById('unitSelect');
+    const modelSelect = document.getElementById('modelSelect');
+    
+    // Элементы для графика
+    const rulPlotDiv = document.getElementById('rulPlot');
+    const predictedPlotDiv = document.getElementById('predictedPlot');
+    const comparisonPlotDiv = document.getElementById('comparisonPlot');
+    
+    // Элементы для таблицы
+    const loadTableBtn = document.getElementById('loadTableBtn');
+    const exportTableBtn = document.getElementById('exportTableBtn');
+    const tableSearch = document.getElementById('tableSearch');
+    const showErrorsCheck = document.getElementById('showErrors');
+    const tableContainer = document.getElementById('tableContainer');
+    const tablePlaceholder = document.getElementById('tablePlaceholder');
+    const tableLoading = document.getElementById('tableLoading');
+    const tableBody = document.getElementById('tableBody');
+    const tableStats = document.getElementById('tableStats');
+    
+    // Переменные для хранения данных
+    let currentTableData = [];
+    
+    // ==================== Функция загрузки списка агрегатов ====================
+    async function loadUnits() {
+        const dataset = datasetSelect.value;
+        console.log('Loading units for dataset:', dataset);
+        
+        try {
+            unitSelect.innerHTML = '<option value="">Загрузка агрегатов...</option>';
+            
+            const response = await fetch(`/api/units_list?dataset=${dataset}`);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            console.log('Units data received:', data);
+            
+            if (data.success && data.units && Array.isArray(data.units) && data.units.length > 0) {
+                unitSelect.innerHTML = '<option value="">Выберите агрегат...</option>';
+                data.units.forEach(unit => {
+                    const option = document.createElement('option');
+                    option.value = unit;
+                    option.textContent = `Агрегат ${unit}`;
+                    unitSelect.appendChild(option);
+                });
+                console.log(`Loaded ${data.units.length} units`);
+                
+                // Автоматически выбираем первый агрегат
+                if (data.units.length > 0) {
+                    unitSelect.value = data.units[0];
+                }
+            } else {
+                throw new Error(data.error || 'Не удалось загрузить список агрегатов');
+            }
+        } catch (error) {
+            console.error('Error loading units:', error);
+            unitSelect.innerHTML = '<option value="">Ошибка загрузки</option>';
+            alert('Ошибка загрузки агрегатов: ' + error.message);
+        }
+    }
+    
+    // ==================== Функция обновления графика RUL ====================
+    function updateRULPlot() {
+        if (currentTableData.length === 0) {
+            rulPlotDiv.innerHTML = '<div class="text-center py-5 text-muted">Нет данных для отображения графика</div>';
+            return;
+        }
+        
+        // Применяем фильтры как для таблицы
+        let filteredData = [...currentTableData];
+        
+        const searchTerm = tableSearch.value.toLowerCase();
+        if (searchTerm) {
+            filteredData = filteredData.filter(row => 
+                row.cycle.toString().includes(searchTerm) ||
+                (row.true_rul && row.true_rul.toString().includes(searchTerm)) ||
+                (row.predicted_rul && row.predicted_rul.toString().includes(searchTerm))
+            );
+        }
+        
+        if (!showErrorsCheck.checked) {
+            filteredData = filteredData.filter(row => row.error === null);
+        }
+        
+        // Создаем данные для графика
+        const cycles = filteredData.map(row => row.cycle);
+        const trueRuls = filteredData.map(row => row.true_rul);
+        
+        const trace = {
+            x: cycles,
+            y: trueRuls,
+            mode: 'lines+markers',
+            name: 'Истинный RUL',
+            line: {color: 'blue'},
+            marker: {size: 4}
+        };
+        
+        const layout = {
+            title: 'Истинный RUL по циклам',
+            xaxis: {title: 'Цикл'},
+            yaxis: {title: 'Истинный RUL'},
+            responsive: true
+        };
+        
+        Plotly.newPlot('rulPlot', [trace], layout, {responsive: true});
+    }
+    
+    // ==================== Функция обновления графика предсказанного RUL ====================
+    function updatePredictedPlot() {
+        if (currentTableData.length === 0) {
+            predictedPlotDiv.innerHTML = '<div class="text-center py-5 text-muted">Нет данных для отображения графика</div>';
+            return;
+        }
+        
+        // Применяем фильтры как для таблицы
+        let filteredData = [...currentTableData];
+        
+        const searchTerm = tableSearch.value.toLowerCase();
+        if (searchTerm) {
+            filteredData = filteredData.filter(row => 
+                row.cycle.toString().includes(searchTerm) ||
+                (row.true_rul && row.true_rul.toString().includes(searchTerm)) ||
+                (row.predicted_rul && row.predicted_rul.toString().includes(searchTerm))
+            );
+        }
+        
+        if (!showErrorsCheck.checked) {
+            filteredData = filteredData.filter(row => row.error === null);
+        }
+        
+        // Создаем данные для графика
+        const cycles = filteredData.map(row => row.cycle);
+        const predictedRuls = filteredData.map(row => row.predicted_rul);
+        
+        const trace = {
+            x: cycles,
+            y: predictedRuls,
+            mode: 'lines+markers',
+            name: 'Предсказанный RUL',
+            line: {color: 'red'},
+            marker: {size: 4}
+        };
+        
+        const layout = {
+            title: 'Предсказанный RUL по циклам',
+            xaxis: {title: 'Цикл'},
+            yaxis: {title: 'Предсказанный RUL'},
+            responsive: true
+        };
+        
+        Plotly.newPlot('predictedPlot', [trace], layout, {responsive: true});
+    }
+    
+    // ==================== Функция обновления графика сравнения RUL ====================
+    function updateComparisonPlot() {
+        if (currentTableData.length === 0) {
+            comparisonPlotDiv.innerHTML = '<div class="text-center py-5 text-muted">Нет данных для отображения графика</div>';
+            return;
+        }
+        
+        // Применяем фильтры как для таблицы
+        let filteredData = [...currentTableData];
+        
+        const searchTerm = tableSearch.value.toLowerCase();
+        if (searchTerm) {
+            filteredData = filteredData.filter(row => 
+                row.cycle.toString().includes(searchTerm) ||
+                (row.true_rul && row.true_rul.toString().includes(searchTerm)) ||
+                (row.predicted_rul && row.predicted_rul.toString().includes(searchTerm))
+            );
+        }
+        
+        if (!showErrorsCheck.checked) {
+            filteredData = filteredData.filter(row => row.error === null);
+        }
+        
+        // Создаем данные для графика
+        const cycles = filteredData.map(row => row.cycle);
+        const trueRuls = filteredData.map(row => row.true_rul);
+        const predictedRuls = filteredData.map(row => row.predicted_rul);
+        
+        const trueTrace = {
+            x: cycles,
+            y: trueRuls,
+            mode: 'lines+markers',
+            name: 'Истинный RUL',
+            line: {color: 'blue'},
+            marker: {size: 4}
+        };
+        
+        const predictedTrace = {
+            x: cycles,
+            y: predictedRuls,
+            mode: 'lines+markers',
+            name: 'Предсказанный RUL',
+            line: {color: 'red'},
+            marker: {size: 4}
+        };
+        
+        // Находим точки, где true_rul и predicted_rul становятся 0
+        let zeroCycleTrue = null;
+        let zeroCyclePred = null;
+        for (let i = 0; i < filteredData.length; i++) {
+            if (filteredData[i].true_rul === 0 && zeroCycleTrue === null) {
+                zeroCycleTrue = filteredData[i].cycle;
+            }
+            if (filteredData[i].predicted_rul === 0 && zeroCyclePred === null) {
+                zeroCyclePred = filteredData[i].cycle;
+            }
+        }
+        
+        const layout = {
+            title: 'Сравнение истинного и предсказанного RUL по циклам',
+            xaxis: {title: 'Цикл'},
+            yaxis: {title: 'RUL'},
+            responsive: true,
+            shapes: [],
+            annotations: []
+        };
+        
+        // Находим максимальное значение Y для линий
+        const allY = [...trueRuls, ...predictedRuls].filter(y => y !== null);
+        const maxY = Math.max(...allY);
+        
+        if (zeroCycleTrue !== null) {
+            layout.shapes.push({
+                type: 'line',
+                x0: zeroCycleTrue,
+                x1: zeroCycleTrue,
+                y0: 0,
+                y1: maxY,
+                line: {
+                    color: 'blue',
+                    width: 3,
+                    dash: 'dash'
+                }
+            });
+            layout.annotations.push({
+                x: zeroCycleTrue,
+                y: 0,
+                text: '▼',
+                showarrow: false,
+                font: {color: 'blue', size: 20},
+                yshift: -10
+            });
+        }
+        
+        if (zeroCyclePred !== null) {
+            layout.shapes.push({
+                type: 'line',
+                x0: zeroCyclePred,
+                x1: zeroCyclePred,
+                y0: 0,
+                y1: maxY,
+                line: {
+                    color: 'red',
+                    width: 3,
+                    dash: 'dash'
+                }
+            });
+            layout.annotations.push({
+                x: zeroCyclePred,
+                y: 0,
+                text: '▲',
+                showarrow: false,
+                font: {color: 'red', size: 20},
+                yshift: -10
+            });
+        }
+        
+        Plotly.newPlot('comparisonPlot', [trueTrace, predictedTrace], layout, {responsive: true});
+    }
+    
+    // ==================== Функция загрузки таблицы RUL ====================
+    async function loadRULTable() {
+        const dataset = datasetSelect.value;
+        const unit = unitSelect.value;
+        const model = modelSelect.value;
+        
+        if (!unit) {
+            alert('Пожалуйста, выберите агрегат для загрузки таблицы');
+            return;
+        }
+        
+        // Показываем индикатор загрузки
+        tableContainer.style.display = 'none';
+        tablePlaceholder.style.display = 'none';
+        tableLoading.style.display = 'block';
+        loadTableBtn.disabled = true;
+        loadTableBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Загрузка...';
+        
+        try {
+            // Загружаем данные
+            const response = await fetch(`/api/rul_predictions?dataset=${dataset}&unit=${unit}&model=${model}`);
+            
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Ошибка загрузки таблицы: ${response.status} - ${errorText}`);
+            }
+            
+            const data = await response.json();
+            
+            if (!data.success) {
+                throw new Error(data.error || 'Ошибка при получении данных таблицы');
+            }
+            
+            // Сохраняем данные для фильтрации
+            currentTableData = data.data || [];
+            
+            // Обновляем таблицу и графики
+            updateTable();
+            updateRULPlot();
+            updatePredictedPlot();
+            updateComparisonPlot();
+            
+        } catch (error) {
+            console.error('Ошибка загрузки таблицы:', error);
+            tableLoading.style.display = 'none';
+            tablePlaceholder.innerHTML = `
+                <div class="alert alert-danger">
+                    <h5>Ошибка загрузки таблицы</h5>
+                    <p>${error.message}</p>
+                    <p class="small">Попробуйте выбрать другой агрегат или датасет</p>
+                    <button class="btn btn-sm btn-outline-primary mt-2" onclick="loadRULTable()">Попробовать снова</button>
+                </div>
+            `;
+            tablePlaceholder.style.display = 'block';
+        } finally {
+            loadTableBtn.disabled = false;
+            loadTableBtn.innerHTML = '<i class="fas fa-sync-alt me-1"></i>Загрузить таблицу';
+        }
+    }
+    
+    // ==================== Функция обновления таблицы ====================
+    function updateTable() {
+        // Очищаем таблицу
+        tableBody.innerHTML = '';
+        
+        // Применяем фильтры к данным
+        let filteredData = [...currentTableData];
+        
+        // Фильтр поиска
+        const searchTerm = tableSearch.value.toLowerCase();
+        if (searchTerm) {
+            filteredData = filteredData.filter(row => 
+                row.cycle.toString().includes(searchTerm) ||
+                (row.true_rul && row.true_rul.toString().includes(searchTerm)) ||
+                (row.predicted_rul && row.predicted_rul.toString().includes(searchTerm))
+            );
+        }
+        
+        // Фильтр "показывать ошибки"
+        if (!showErrorsCheck.checked) {
+            filteredData = filteredData.filter(row => row.error === null);
+        }
+        
+        // Заполняем таблицу
+        let totalError = 0;
+        let errorCount = 0;
+        let minError = Infinity;
+        let maxError = -Infinity;
+        
+        filteredData.forEach(row => {
+            const cycle = row.cycle;
+            const trueRul = row.true_rul !== null ? row.true_rul.toFixed(1) : '-';
+            const predictedRul = row.predicted_rul !== null ? row.predicted_rul.toFixed(1) : '-';
+            const error = row.error !== null ? row.error.toFixed(1) : null;
+            const errorAbs = error !== null ? Math.abs(parseFloat(error)) : 0;
+            const errorPercent = row.error_percent !== null ? row.error_percent.toFixed(1) : '-';
+            
+            // Собираем статистику
+            if (error !== null) {
+                totalError += errorAbs;
+                errorCount++;
+                minError = Math.min(minError, errorAbs);
+                maxError = Math.max(maxError, errorAbs);
+            }
+            
+            // Определяем цвет строки и статус
+            let status = '';
+            let rowClass = '';
+            
+            if (row.true_rul !== null && row.predicted_rul !== null) {
+                if (errorAbs < 10) {
+                    status = '<span class="badge bg-success">Точное</span>';
+                    rowClass = 'table-success';
+                } else if (errorAbs < 30) {
+                    status = '<span class="badge bg-warning">Приемлемо</span>';
+                    rowClass = 'table-warning';
+                } else {
+                    status = '<span class="badge bg-danger">Неточно</span>';
+                    rowClass = 'table-danger';
+                }
+            } else {
+                status = '<span class="badge bg-secondary">Предсказание</span>';
+                rowClass = '';
+            }
+            
+            // Добавляем строку в таблицу
+            const tr = document.createElement('tr');
+            tr.className = rowClass;
+            tr.innerHTML = `
+                <td><strong>${cycle}</strong></td>
+                <td>${trueRul}</td>
+                <td>${predictedRul}</td>
+                <td>${error !== null ? error : '-'}</td>
+                <td>${status}</td>
+                <td>${errorPercent !== '-' ? errorPercent + '%' : '-'}</td>
+            `;
+            tableBody.appendChild(tr);
+        });
+        
+        // Обновляем статистику
+        if (filteredData.length > 0) {
+            if (errorCount > 0) {
+                const avgError = (totalError / errorCount).toFixed(1);
+                tableStats.innerHTML = `
+                    Статистика по ${filteredData.length} циклам: 
+                    Средняя ошибка = ${avgError} циклов | 
+                    Минимум = ${minError.toFixed(1)} | 
+                    Максимум = ${maxError.toFixed(1)} |
+                    Всего записей с ошибками: ${errorCount}
+                `;
+            } else {
+                tableStats.innerHTML = `Всего записей: ${filteredData.length} (нет данных об ошибках)`;
+            }
+        } else {
+            tableStats.innerHTML = 'Нет данных для отображения';
+        }
+        
+        // Показываем таблицу
+        tableLoading.style.display = 'none';
+        tablePlaceholder.style.display = 'none';
+        tableContainer.style.display = 'block';
+    }
+    
+    // ==================== Функция экспорта таблицы в CSV ====================
+    function exportTableToCSV() {
+        const dataset = datasetSelect.value;
+        const unit = unitSelect.value;
+        
+        if (!unit) {
+            alert('Пожалуйста, выберите агрегат для экспорта');
+            return;
+        }
+        
+        if (currentTableData.length === 0) {
+            alert('Нет данных для экспорта. Загрузите таблицу сначала.');
+            return;
+        }
+        
+        // Применяем фильтры как при отображении
+        let exportData = [...currentTableData];
+        
+        const searchTerm = tableSearch.value.toLowerCase();
+        if (searchTerm) {
+            exportData = exportData.filter(row => 
+                row.cycle.toString().includes(searchTerm) ||
+                (row.true_rul && row.true_rul.toString().includes(searchTerm)) ||
+                (row.predicted_rul && row.predicted_rul.toString().includes(searchTerm))
+            );
+        }
+        
+        if (!showErrorsCheck.checked) {
+            exportData = exportData.filter(row => row.error === null);
+        }
+        
+        // Создаем CSV
+        let csvContent = "Цикл,Истинный RUL,Предсказанный RUL,Ошибка,Отклонение %,Статус\n";
+        
+        exportData.forEach(row => {
+            const cycle = row.cycle;
+            const trueRul = row.true_rul !== null ? row.true_rul.toFixed(1) : '';
+            const predictedRul = row.predicted_rul !== null ? row.predicted_rul.toFixed(1) : '';
+            const error = row.error !== null ? row.error.toFixed(1) : '';
+            const errorPercent = row.error_percent !== null ? row.error_percent.toFixed(1) : '';
+            
+            // Определяем статус
+            let status = '';
+            const errorAbs = row.error !== null ? Math.abs(row.error) : 0;
+            
+            if (row.true_rul !== null && row.predicted_rul !== null) {
+                if (errorAbs < 10) {
+                    status = 'Точное';
+                } else if (errorAbs < 30) {
+                    status = 'Приемлемо';
+                } else {
+                    status = 'Неточно';
+                }
+            } else {
+                status = 'Предсказание';
+            }
+            
+            // Экранируем запятые и кавычки
+            const escapeCSV = (text) => {
+                if (text === null || text === undefined) return '';
+                if (typeof text === 'string' && (text.includes(',') || text.includes('"'))) {
+                    return `"${text.replace(/"/g, '""')}"`;
+                }
+                return text;
+            };
+            
+            csvContent += `${cycle},${escapeCSV(trueRul)},${escapeCSV(predictedRul)},${escapeCSV(error)},${escapeCSV(errorPercent)},${escapeCSV(status)}\n`;
+        });
+        
+        // Создаем и скачиваем файл
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        
+        link.setAttribute('href', url);
+        link.setAttribute('download', `rul_predictions_unit_${unit}_${dataset}_${new Date().toISOString().slice(0,10)}.csv`);
+        link.style.visibility = 'hidden';
+        
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+    
+    // ==================== Обработчики событий ====================
+    
+    // Обновление при изменении агрегата
+    unitSelect.addEventListener('change', function() {
+        if (this.value) {
+            // Можно добавить логику, если нужно
+        }
+    });
+    
+    // Обновление при изменении датасета
+    datasetSelect.addEventListener('change', function() {
+        console.log('Dataset changed to:', this.value);
+        loadUnits();
+    });
+    
+    // Загрузка таблицы по кнопке
+    loadTableBtn.addEventListener('click', loadRULTable);
+    
+    // Экспорт таблицы
+    exportTableBtn.addEventListener('click', exportTableToCSV);
+    
+    // Фильтрация таблицы и графиков при изменении фильтров
+    showErrorsCheck.addEventListener('change', function() {
+        if (currentTableData.length > 0) {
+            updateTable();
+            updateRULPlot();
+            updatePredictedPlot();
+            updateComparisonPlot();
+        }
+    });
+    
+    tableSearch.addEventListener('input', function() {
+        if (currentTableData.length > 0) {
+            updateTable();
+            updateRULPlot();
+            updatePredictedPlot();
+            updateComparisonPlot();
+        }
+    });
+    
+    // Изменение модели
+    modelSelect.addEventListener('change', function() {
+        if (unitSelect.value) {
+            loadRULTable();
+            updateRULPlot();
+            updatePredictedPlot();
+            updateComparisonPlot();
+        }
+    });
+    
+    // ==================== Инициализация ====================
+    
+    console.log('Initializing Combined dashboard...');
+    loadUnits();
+    
+    // Автоматически загружаем таблицу через 3 секунды после загрузки страницы (если агрегат выбран)
+    setTimeout(() => {
+        if (unitSelect.value) {
+            loadRULTable();
+        }
+    }, 3000);
+});
+</script>
+{% endblock %}

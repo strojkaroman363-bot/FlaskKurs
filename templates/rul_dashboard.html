@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}График RUL - Анализ остаточного ресурса{% endblock %}
+
+{% block extra_css %}
+<style>
+    .info-box {
+        border-radius: 5px;
+        padding: 15px;
+        margin-bottom: 15px;
+    }
+    
+    .info-box-content {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .info-box-text {
+        font-size: 14px;
+        opacity: 0.9;
+    }
+    
+    .info-box-number {
+        font-size: 24px;
+        font-weight: bold;
+        margin-top: 5px;
+    }
+    
+    .legend-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 5px;
+    }
+    
+    .legend-color {
+        width: 20px;
+        height: 20px;
+        margin-right: 10px;
+        border-radius: 3px;
+    }
+    
+    .legend-text {
+        font-size: 14px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title mb-0">
+                        <i class="fas fa-chart-line me-2"></i>График остаточного ресурса (RUL)
+                    </h2>
+                    <p class="card-subtitle text-muted mb-0">Визуализация Remaining Useful Life для агрегатов</p>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="datasetSelect" class="form-label">Набор данных:</label>
+                                <select id="datasetSelect" class="form-select">
+                                    <option value="train">Обучающий (train)</option>
+                                    <option value="test">Тестовый (test)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="unitSelect" class="form-label">Агрегат:</label>
+                                <select id="unitSelect" class="form-select">
+                                    <option value="">Загрузка агрегатов...</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h5 class="card-title mb-0">График RUL</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div id="rulPlot" style="height: 500px;">
+                                        <div class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Загрузка...</span>
+                                            </div>
+                                            <p class="mt-3">Выберите агрегат для отображения графика...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('RUL Dashboard loaded');
+    
+    const datasetSelect = document.getElementById('datasetSelect');
+    const unitSelect = document.getElementById('unitSelect');
+    
+    // Функция загрузки списка агрегатов
+    async function loadUnits() {
+        const dataset = datasetSelect.value;
+        console.log('Loading units for dataset:', dataset);
+        
+        try {
+            unitSelect.innerHTML = '<option value="">Загрузка агрегатов...</option>';
+            
+            const response = await fetch(`/api/units_list?dataset=${dataset}`);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            console.log('Units data received:', data);
+            
+            if (data.success && data.units && Array.isArray(data.units) && data.units.length > 0) {
+                unitSelect.innerHTML = '<option value="">Выберите агрегат...</option>';
+                data.units.forEach(unit => {
+                    const option = document.createElement('option');
+                    option.value = unit;
+                    option.textContent = `Агрегат ${unit}`;
+                    unitSelect.appendChild(option);
+                });
+                console.log(`Loaded ${data.units.length} units`);
+            } else {
+                throw new Error(data.error || 'Не удалось загрузить список агрегатов');
+            }
+        } catch (error) {
+            console.error('Error loading units:', error);
+            unitSelect.innerHTML = '<option value="">Ошибка загрузки</option>';
+            alert('Ошибка загрузки агрегатов: ' + error.message);
+        }
+    }
+    
+    // Загрузка списка агрегатов при изменении набора данных
+    datasetSelect.addEventListener('change', function() {
+        console.log('Dataset changed to:', this.value);
+        loadUnits();
+    });
+    
+    // Инициализация при загрузке страницы
+    console.log('Initializing RUL dashboard...');
+    loadUnits();
+});
+</script>
+{% endblock %}

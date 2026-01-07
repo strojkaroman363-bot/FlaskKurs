@@ -1,0 +1,258 @@
+/* Основные стили для RUL Predictor */
+
+/* Переменные */
+:root {
+    --primary-color: #0d6efd;
+    --secondary-color: #6c757d;
+    --success-color: #198754;
+    --danger-color: #dc3545;
+    --warning-color: #ffc107;
+    --info-color: #0dcaf0;
+    --light-color: #f8f9fa;
+    --dark-color: #212529;
+}
+
+/* Общие стили */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f8f9fa;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+/* Навигация */
+.navbar {
+    box-shadow: 0 2px 4px rgba(0,0,0,.1);
+}
+
+.navbar-brand {
+    font-weight: 600;
+}
+
+/* Карточки */
+.card {
+    border: none;
+    box-shadow: 0 4px 6px rgba(0,0,0,.05);
+    transition: transform 0.2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+
+.card-header {
+    font-weight: 600;
+}
+
+/* Таблицы */
+.table th {
+    font-weight: 600;
+    background-color: var(--light-color);
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.05);
+}
+
+/* Кнопки */
+.btn {
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.btn-primary {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.btn-primary:hover {
+    background-color: #0b5ed7;
+    border-color: #0a58ca;
+}
+
+/* Формы */
+.form-control, .form-select {
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+/* Алерты */
+.alert {
+    border-radius: 8px;
+    border: none;
+}
+
+/* Футер */
+.footer {
+    background-color: var(--light-color);
+    border-top: 1px solid #dee2e6;
+}
+
+/* Анимации */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.fade-in {
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+/* Кастомные стили для статусов */
+.status-badge {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+    .display-4 {
+        font-size: 2rem;
+    }
+    
+    .card-body {
+        padding: 1rem;
+    }
+    
+    .table-responsive {
+        font-size: 0.875rem;
+    }
+}
+
+/* Стили для загрузки файлов */
+#drop-area {
+    border: 3px dashed #ccc;
+    border-radius: 15px;
+    padding: 3rem;
+    text-align: center;
+    background-color: #f8f9fa;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+#drop-area:hover {
+    border-color: var(--primary-color);
+    background-color: #e7f1ff;
+}
+
+#drop-area.dragover {
+    border-color: var(--primary-color);
+    background-color: #e7f1ff;
+}
+
+/* Стили для моделей */
+.model-card {
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.model-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+}
+
+.model-card.selected {
+    border-color: var(--primary-color);
+    background-color: #f0f8ff;
+}
+
+/* Стили для результатов */
+.stat-card {
+    border-radius: 10px;
+    padding: 1.5rem;
+    text-align: center;
+    color: white;
+}
+
+/* Утилиты */
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.text-justify {
+    text-align: justify;
+}
+
+/* Стили для печати */
+@media print {
+    .navbar, .footer, .btn {
+        display: none !important;
+    }
+    
+    .card {
+        border: 1px solid #dee2e6 !important;
+        box-shadow: none !important;
+    }
+}
+
+.info-box {
+    border-radius: 5px;
+    padding: 15px;
+    margin-bottom: 15px;
+}
+
+.info-box .info-box-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.info-box .info-box-text {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.info-box .info-box-number {
+    font-size: 24px;
+    font-weight: bold;
+    margin-top: 5px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.legend-color {
+    width: 20px;
+    height: 20px;
+    margin-right: 10px;
+    border-radius: 3px;
+}
+
+.legend-text {
+    font-size: 14px;
+}
+
+/* Стили для графиков */
+.js-plotly-plot {
+    width: 100%;
+}
+
+/* Адаптивность для мобильных устройств */
+@media (max-width: 768px) {
+    .info-box .info-box-number {
+        font-size: 18px;
+    }
+    
+    .legend-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .legend-color {
+        margin-bottom: 5px;
+    }
+}
